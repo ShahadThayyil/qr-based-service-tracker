@@ -12,10 +12,12 @@
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.1.0",
     "@capacitor/android": "^8.3.4",
+    "@capacitor/barcode-scanner": "^3.0.2",
     "@capacitor/camera": "^8.2.0",
     "@capacitor/cli": "^8.3.4",
     "@capacitor/core": "^8.3.4",
     "@capacitor/filesystem": "^8.1.2",
+    "@capacitor/status-bar": "^8.0.2",
     "@tailwindcss/vite": "^4.3.0",
     "file-saver": "^2.0.5",
     "firebase": "^12.13.0",

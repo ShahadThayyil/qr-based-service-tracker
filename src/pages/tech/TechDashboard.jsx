@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { ClipboardList, Wrench, CheckCircle, Truck, PieChart, Activity } from 'lucide-react';
 import { collection, onSnapshot, query, doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../../firebase/firebase'; 
@@ -52,13 +51,6 @@ export default function TechDashboard() {
   const delivered = tasks.filter(t => t.status === 'delivered').length;
   const pending = tasks.filter(t => t.status === 'pending').length;
 
-  const stats = [
-    { label: 'Total', count: totalWorks, icon: ClipboardList, color: 'text-blue-600', bg: 'bg-blue-50' },
-    { label: 'Progress', count: inProgress, icon: Wrench, color: 'text-orange-600', bg: 'bg-orange-50' },
-    { label: 'Completed', count: completed, icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-    { label: 'Delivered', count: delivered, icon: Truck, color: 'text-[#C82327]', bg: 'bg-red-50' },
-  ];
-
   const chartData = [
     { label: 'Delivered', count: delivered, color: '#C82327', percent: totalWorks ? (delivered/totalWorks) * 100 : 0 },
     { label: 'Completed', count: completed, color: '#10B981', percent: totalWorks ? (completed/totalWorks) * 100 : 0 },
@@ -68,65 +60,73 @@ export default function TechDashboard() {
 
   let acc = 0;
 
-  // Animation variants
-  const containerVars = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
-  };
-
-  const itemVars = {
-    hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-[#C82327] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
 
   return (
-    <motion.div 
-      className="px-5 py-6 space-y-5 pb-24 font-sans bg-[#FAFAFA] min-h-screen"
-      variants={containerVars}
-      initial="hidden"
-      animate="show"
-    > 
+    <div className="px-5 py-6 space-y-8 pb-24 font-sans bg-white min-h-screen"> 
       
-      <motion.div variants={itemVars} className="mb-2">
+      {/* Header Section */}
+      <div className="mb-2">
         <h1 className="text-2xl font-black text-gray-900 tracking-tight">My Dashboard</h1>
         <p className="text-xs font-bold text-gray-400 mt-1 uppercase tracking-wider">
-          {currentTechName ? `Welcome, ${currentTechName}` : 'Technician Overview'}
+          {currentTechName ? `Welcome back, ${currentTechName}` : 'Technician Overview'}
         </p>
-      </motion.div>
+      </div>
 
-      {/* Grid Stats */}
-      <motion.div variants={itemVars} className="grid grid-cols-2 gap-4">
-        {stats.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className={`p-4 rounded-2xl border border-gray-100 ${stat.bg}`}>
-              <Icon className={`w-5 h-5 mb-3 ${stat.color}`} />
-              <p className="text-2xl font-black text-gray-900">{stat.count}</p>
-              <p className={`text-[10px] mt-0.5 font-bold uppercase tracking-wider ${stat.color}`}>{stat.label}</p>
-            </div>
-          );
-        })}
-      </motion.div>
+      {/* Flat Stats Grid */}
+      <div className="grid grid-cols-2 gap-0 border border-gray-100 rounded-2xl overflow-hidden">
+        
+        {/* Total Services */}
+        <div className="flex flex-col p-5 border-r border-b border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-blue-500">
+            <ClipboardList size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Tasks</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{totalWorks}</span>
+        </div>
 
-      {/* Chart 1: Donut Overview */}
-      <motion.div variants={itemVars} className="bg-white p-5 rounded-2xl border border-gray-200 mt-2">
+        {/* Pending */}
+        <div className="flex flex-col p-5 border-b border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-gray-500">
+            <Activity size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Pending</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{pending}</span>
+        </div>
+
+        {/* In Progress */}
+        <div className="flex flex-col p-5 border-r border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-orange-500">
+            <Wrench size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">In Progress</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{inProgress}</span>
+        </div>
+
+        {/* Completed */}
+        <div className="flex flex-col p-5">
+          <div className="flex items-center gap-1.5 mb-1.5 text-emerald-500">
+            <CheckCircle size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Completed</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{completed}</span>
+        </div>
+      </div>
+
+      {/* Chart 1: Donut Overview (Flat Layout) */}
+      <div className="pt-4 border-t border-gray-100">
         <div className="flex items-center gap-2 mb-6 text-[#C82327]">
           <PieChart className="w-4 h-4" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">Task Overview</h3>
         </div>
 
-        <div className="flex items-center justify-between gap-6">
+        <div className="flex items-center justify-between gap-6 px-2">
           <div className="relative w-28 h-28 shrink-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
               <circle cx="18" cy="18" r="15.9" fill="transparent" stroke="#F3F4F6" strokeWidth="3.5" />
@@ -165,10 +165,10 @@ export default function TechDashboard() {
             ))}
           </div>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Chart 2: Workload Pipeline (Horizontal Stacked Bar) */}
-      <motion.div variants={itemVars} className="bg-white p-5 rounded-2xl border border-gray-200">
+      {/* Chart 2: Workload Pipeline (Horizontal Stacked Bar - Flat) */}
+      <div className="pt-4 border-t border-gray-100">
         <div className="flex items-center gap-2 mb-5 text-[#C82327]">
           <Activity className="w-4 h-4" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-900">Workload Pipeline</h3>
@@ -183,7 +183,7 @@ export default function TechDashboard() {
         </div>
         
         {/* Pipeline Metrics */}
-        <div className="flex justify-between items-center mt-5">
+        <div className="flex justify-between items-center mt-5 px-1">
           <div className="text-left">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Active Tasks</p>
             <div className="flex items-end gap-1.5 mt-1">
@@ -200,8 +200,8 @@ export default function TechDashboard() {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
 
-    </motion.div>
+    </div>
   );
 }

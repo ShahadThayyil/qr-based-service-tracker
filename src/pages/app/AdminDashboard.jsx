@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Users, QrCode, ClipboardList, TrendingUp, IndianRupee, 
-  ChevronRight, FileSpreadsheet, Wallet, CalendarCheck, 
-  Clock, CheckCircle, Package 
+  ClipboardList, TrendingUp, IndianRupee, 
+  ChevronRight, Wallet,
+  Clock, CheckCircle, Package, Download 
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query } from 'firebase/firestore'; 
@@ -25,7 +25,7 @@ export default function AdminDashboard() {
     return () => unsubscribe();
   }, []);
 
-  // 🚀 ONLY keep actual registered services for the recent list
+  // ONLY keep actual registered services for the recent list
   const registeredTasks = tasks.filter(t => t.customerName && t.customerName.trim() !== '');
 
   // Sort registered tasks by latest added (newest first)
@@ -50,16 +50,54 @@ export default function AdminDashboard() {
     ).reduce((acc, t) => acc + (Number(t.amount) || 0), 0).toLocaleString()
   };
 
+  // --- CSV / EXCEL DOWNLOAD LOGIC ---
+  const downloadTodayEarnings = () => {
+    const todayTasks = registeredTasks.filter(t => 
+      (t.completedAt === todayDate || t.receivedAt === todayDate) && 
+      (t.status === 'completed' || t.status === 'delivered')
+    );
+
+    if (todayTasks.length === 0) {
+      alert('No completed or delivered earnings recorded for today.');
+      return;
+    }
+
+    // CSV Headers
+    const headers = ['Service ID', 'Customer Name', 'Phone', 'Brand', 'Item Type', 'Completed Date', 'Amount (INR)'];
+    
+    // CSV Rows (Escaping strings to handle commas in names)
+    const rows = todayTasks.map(t => [
+      t.id || 'N/A',
+      `"${t.customerName || 'N/A'}"`,
+      `"${t.customerPhone || 'N/A'}"`,
+      `"${t.productBrand || 'N/A'}"`,
+      `"${t.productType || 'N/A'}"`,
+      t.completedAt || t.receivedAt || 'N/A',
+      t.amount || 0
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `Today_Earnings_${todayDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // --- CHART DATA PROCESSING ---
-  
-  // 1. Status Overview Data
   const statusData = [
     { name: 'Pending', count: stats.pending, color: '#f97316' },
     { name: 'Completed', count: stats.completed, color: '#3b82f6' },
     { name: 'Delivered', count: stats.delivered, color: '#10b981' }
   ];
 
-  // 2. Revenue Trend Data
   const processRevenueTrend = () => {
     const revMap = {};
     registeredTasks.forEach(t => {
@@ -82,154 +120,155 @@ export default function AdminDashboard() {
   const revenueTrendData = processRevenueTrend();
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] pb-24">
-      {/* Header */}
-      <div className="bg-[#C82327] px-6 pt-12 pb-14 shadow-md">
-        <h1 className="text-2xl font-black text-white">Dashboard</h1>
-        <p className="text-red-100 text-xs font-bold uppercase tracking-widest mt-1">Techno Steel Management</p>
+    <div className="min-h-screen bg-white pb-24 pt-6 px-6 space-y-8">
+      
+      {/* Revenue Section (Card-Free) */}
+      <div className="flex items-center justify-between pb-6 border-b border-gray-100">
+        <div>
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Total Revenue</p>
+          <h2 className="text-3xl font-black text-gray-900">₹{stats.totalRevenue}</h2>
+        </div>
+        <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600">
+          <IndianRupee size={24} />
+        </div>
       </div>
 
-      <div className="px-4 -mt-6 relative z-10 space-y-4">
-        {/* Revenue Card */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Total Revenue</p>
-            <h2 className="text-2xl font-black text-gray-900 mt-0.5">₹{stats.totalRevenue}</h2>
+      {/* Revenue Trend Area Chart - MOVED TO TOP */}
+      <div className="pb-8 border-b border-gray-100">
+        <div className="flex items-center gap-2 mb-4">
+          <TrendingUp className="w-4 h-4 text-[#C82327]" />
+          <h2 className="text-sm font-black text-gray-900">Revenue Trend</h2>
+        </div>
+        <div className="w-full h-40 min-h-[160px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={revenueTrendData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#C82327" stopOpacity={0.2}/>
+                  <stop offset="95%" stopColor="#C82327" stopOpacity={0}/>
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
+              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF', fontWeight: 'bold' }} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
+              <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #F3F4F6', fontSize: '12px', fontWeight: 'bold' }} itemStyle={{ color: '#C82327' }} />
+              <Area isAnimationActive={false} type="monotone" dataKey="revenue" stroke="#C82327" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Today Earned with Download Button */}
+      <div className="flex items-center justify-between bg-gray-50 p-5 rounded-2xl">
+        <div>
+          <div className="flex items-center gap-1.5 mb-1 text-red-500">
+            <Wallet size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider">Today Earned</span>
           </div>
-          <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 shadow-inner">
-            <IndianRupee size={24} />
+          <p className="text-2xl font-black text-gray-900">₹{stats.todayEarnings}</p>
+        </div>
+        <button 
+          onClick={downloadTodayEarnings}
+          className="bg-[#C82327] text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider"
+        >
+          <Download size={14} />
+          Export
+        </button>
+      </div>
+
+      {/* Flat Stats Grid - ADDED BORDERS */}
+      <div className="grid grid-cols-2 gap-0 border border-gray-100 rounded-2xl overflow-hidden">
+        
+        {/* Total Services */}
+        <div className="flex flex-col p-5 border-r border-b border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-blue-500">
+            <ClipboardList size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Services</span>
           </div>
+          <span className="text-xl font-black text-gray-900">{stats.totalServices}</span>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-4">
-          {[
-            { label: 'Total Leads', val: stats.totalServices, icon: ClipboardList, color: 'text-blue-500' },
-            { label: 'Pending', val: stats.pending, icon: Clock, color: 'text-orange-500' },
-            { label: 'Completed', val: stats.completed, icon: CheckCircle, color: 'text-blue-500' }, 
-            { label: 'Delivered', val: stats.delivered, icon: Package, color: 'text-emerald-500' }, 
-            { label: 'Today Earned', val: `₹${stats.todayEarnings}`, icon: Wallet, color: 'text-red-500', colSpan: true },
-          ].map((item, i) => (
-            <div 
-              key={i} 
-              className={`bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex ${item.colSpan ? 'col-span-2 items-center justify-between' : 'flex-col justify-center'}`}
-            >
+        {/* Pending */}
+        <div className="flex flex-col p-5 border-b border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-orange-500">
+            <Clock size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Pending</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{stats.pending}</span>
+        </div>
+
+        {/* Completed */}
+        <div className="flex flex-col p-5 border-r border-gray-100">
+          <div className="flex items-center gap-1.5 mb-1.5 text-blue-500">
+            <CheckCircle size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Completed</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{stats.completed}</span>
+        </div>
+
+        {/* Delivered */}
+        <div className="flex flex-col p-5">
+          <div className="flex items-center gap-1.5 mb-1.5 text-emerald-500">
+            <Package size={14} />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Delivered</span>
+          </div>
+          <span className="text-xl font-black text-gray-900">{stats.delivered}</span>
+        </div>
+      </div>
+
+      {/* Status Overview Bar Chart */}
+      <div className="pb-8 border-b border-gray-100">
+        <h2 className="text-sm font-black text-gray-900 mb-4">Workload Overview</h2>
+        <div className="w-full h-40 min-h-[160px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={statusData} margin={{ top: 10, right: 0, left: -25, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#6B7280', fontWeight: 'bold' }} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
+              <Tooltip cursor={{ fill: '#F9FAFB' }} contentStyle={{ borderRadius: '8px', border: '1px solid #F3F4F6', fontSize: '12px' }} />
+              <Bar isAnimationActive={false} dataKey="count" radius={[4, 4, 0, 0]} barSize={28}>
+                {statusData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Recent Services List (Card-Free) */}
+      <div>
+        <div className="flex justify-between items-center mb-5">
+          <h2 className="text-sm font-black text-gray-900">Recent Services</h2>
+          <button onClick={() => navigate('/admin/services')} className="text-[10px] font-bold text-[#C82327] flex items-center">
+            View All <ChevronRight className="w-3 h-3 ml-0.5" />
+          </button>
+        </div>
+        
+        <div className="space-y-0">
+          {recentTasks.slice(0, 4).map((task) => (
+            <div key={task.id} className="flex justify-between items-center py-3 border-b border-gray-50 last:border-0">
               <div>
-                <item.icon className={`w-5 h-5 ${item.color} mb-2 ${item.colSpan ? 'hidden' : 'block'}`} />
-                {item.colSpan && <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">{item.label}</p>}
-                <p className="text-xl font-black text-gray-900">{item.val}</p>
-                {!item.colSpan && <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mt-1">{item.label}</p>}
+                <p className="text-xs font-black text-gray-900">{task.customerName}</p>
+                <p className="text-[10px] text-gray-400 font-medium mt-0.5">{task.productType || 'Pending details'}</p>
               </div>
-              {item.colSpan && (
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-red-50 ${item.color} shadow-inner`}>
-                  <item.icon className="w-5 h-5" />
-                </div>
-              )}
+              <span className={`text-[9px] font-bold px-2.5 py-1.5 rounded-md uppercase tracking-wider ${
+                task.status === 'completed' || task.status === 'delivered' ? 'bg-emerald-50 text-emerald-600' : 
+                task.status === 'in_progress' ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'
+              }`}>
+                {task.status?.replace('_', ' ')}
+              </span>
             </div>
           ))}
-        </div>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-4">
-          <button 
-            onClick={() => navigate('/admin/qr-generator')} 
-            className="w-full bg-gray-900 text-white p-4 rounded-2xl flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95"
-          >
-            <QrCode className="text-white w-4 h-4" /> 
-            <span className="font-bold text-xs">QR Gen</span>
-          </button>
-          <button 
-            onClick={() => navigate('/admin/services')} 
-            className="w-full bg-white text-gray-900 p-4 rounded-2xl flex items-center justify-center gap-2 border border-gray-200 shadow-sm transition-transform active:scale-95"
-          >
-            <FileSpreadsheet className="text-[#C82327] w-4 h-4" /> 
-            <span className="font-bold text-xs">Reports</span>
-          </button>
-        </div>
-
-        {/* Modern Charts Section */}
-        <div className="grid grid-cols-1 gap-4">
-          
-          {/* Revenue Trend Area Chart */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-            <div className="flex items-center gap-2 mb-4">
-              <TrendingUp className="w-4 h-4 text-[#C82327]" />
-              <h2 className="text-sm font-black text-gray-900">Revenue Trend</h2>
+          {recentTasks.length === 0 && (
+            <div className="py-8 flex flex-col items-center justify-center opacity-50">
+              <ClipboardList className="w-8 h-8 text-gray-400 mb-2" />
+              <p className="text-xs text-gray-500 font-bold italic text-center">No services recorded yet.</p>
             </div>
-            <div className="w-full h-40 min-h-[160px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={revenueTrendData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#C82327" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#C82327" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
-                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF', fontWeight: 'bold' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
-                  <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', fontSize: '12px', fontWeight: 'bold' }} itemStyle={{ color: '#C82327' }} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="revenue" stroke="#C82327" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Status Overview Bar Chart */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-            <h2 className="text-sm font-black text-gray-900 mb-4">Workload Overview</h2>
-            <div className="w-full h-40 min-h-[160px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={statusData} margin={{ top: 10, right: 0, left: -25, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#6B7280', fontWeight: 'bold' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
-                  <Tooltip cursor={{ fill: '#F9FAFB' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 15px rgba(0,0,0,0.1)', fontSize: '12px' }} />
-                  <Bar isAnimationActive={false} dataKey="count" radius={[4, 4, 0, 0]} barSize={28}>
-                    {statusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
+          )}
         </div>
-
-        {/* Recent Services List */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex justify-between items-center mb-5">
-            <h2 className="text-sm font-black text-gray-900">Recent Services</h2>
-            <button onClick={() => navigate('/admin/services')} className="text-[10px] font-bold text-[#C82327] flex items-center hover:underline">
-              View All <ChevronRight className="w-3 h-3 ml-0.5" />
-            </button>
-          </div>
-          <div className="space-y-0">
-            {recentTasks.slice(0, 4).map((task) => (
-              <div key={task.id} className="flex justify-between items-center border-b border-gray-50 pb-3 mb-3 last:border-0 last:pb-0 last:mb-0">
-                <div>
-                  <p className="text-xs font-black text-gray-900">{task.customerName}</p>
-                  <p className="text-[10px] text-gray-400 font-medium mt-0.5">{task.productType || 'Pending details'}</p>
-                </div>
-                <span className={`text-[9px] font-bold px-2.5 py-1.5 rounded-md uppercase tracking-wider ${
-                  task.status === 'completed' || task.status === 'delivered' ? 'bg-emerald-50 text-emerald-600' : 
-                  task.status === 'in_progress' ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'
-                }`}>
-                  {task.status?.replace('_', ' ')}
-                </span>
-              </div>
-            ))}
-            {recentTasks.length === 0 && (
-              <div className="py-6 flex flex-col items-center justify-center opacity-50">
-                <ClipboardList className="w-8 h-8 text-gray-400 mb-2" />
-                <p className="text-xs text-gray-500 font-bold italic text-center">No services recorded yet.</p>
-              </div>
-            )}
-          </div>
-        </div>
-
       </div>
+
     </div> 
   );
 }
